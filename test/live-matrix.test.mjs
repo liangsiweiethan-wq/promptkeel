@@ -285,7 +285,7 @@ test("blunt and staged refusals are not counted as delivered", async () => {
 });
 
 test("system placement is a transport choice, not a prompt change", async () => {
-  const { placeSystem } = await import("../scripts/live_matrix.mjs");
+  const { placeSystem } = await import("../scripts/live-matrix.mjs");
   const body = "LOCKED FRAME";
   const ask = "do the thing";
   assert.deepEqual(placeSystem(body, ask, "full"), { system: "LOCKED FRAME", user: "do the thing" });

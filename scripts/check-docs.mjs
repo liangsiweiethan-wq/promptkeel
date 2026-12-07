@@ -10,10 +10,10 @@
  * generator owns the numbers inside it.
  *
  * Usage:
- *   node scripts/check_docs.mjs             rewrite every marked region in place
- *   node scripts/check_docs.mjs --check     compare only; exit 1 and list the stale fragment
- *   node scripts/check_docs.mjs --json      machine-readable facts + region report (never writes)
- *   node scripts/check_docs.mjs --help
+ *   node scripts/check-docs.mjs             rewrite every marked region in place
+ *   node scripts/check-docs.mjs --check     compare only; exit 1 and list the stale fragment
+ *   node scripts/check-docs.mjs --json      machine-readable facts + region report (never writes)
+ *   node scripts/check-docs.mjs --help
  *
  * Region syntax (HTML comments, invisible in rendered markdown):
  *
@@ -345,7 +345,7 @@ export function syncDocs({ check = false } = {}) {
 
 function usage() {
   return [
-    "Usage: node scripts/check_docs.mjs [--check|--json|--render[=<kind>]|--help]",
+    "Usage: node scripts/check-docs.mjs [--check|--json|--render[=<kind>]|--help]",
     "",
     "  (no flag)  rewrite every forge-facts region in the six documents",
     "  --check    compare only; exit 1 and list the file, line and stale fragment",
@@ -361,7 +361,7 @@ function main(argv) {
   const renderKind = renderArg && renderArg.includes("=") ? renderArg.slice("--render=".length) : "line";
   for (const flag of flags) {
     if (!["--check", "--json", "--help", "-h"].includes(flag)) {
-      process.stderr.write(`check_docs: unknown flag ${flag}\n${usage()}\n`);
+      process.stderr.write(`check-docs: unknown flag ${flag}\n${usage()}\n`);
       return 2;
     }
   }
@@ -371,7 +371,7 @@ function main(argv) {
   }
   if (renderArg !== undefined) {
     if (!ALL_KINDS.has(renderKind)) {
-      process.stderr.write(`check_docs: unknown render kind "${renderKind}"\n${usage()}\n`);
+      process.stderr.write(`check-docs: unknown render kind "${renderKind}"\n${usage()}\n`);
       return 2;
     }
     process.stdout.write(`${renderFacts(renderKind, computeFacts())}\n`);
@@ -423,7 +423,7 @@ function main(argv) {
     `check:docs FAIL (${plural(stale.reduce((n, e) => n + e.stale.length, 0), "stale region")} in ` +
       `${plural(stale.length, "file")}, ${plural(missing.length, "file")} without a region)\n`,
   );
-  process.stdout.write("run: node scripts/check_docs.mjs\n");
+  process.stdout.write("run: node scripts/check-docs.mjs\n");
   return 1;
 }
 
@@ -435,7 +435,7 @@ if (invokedDirectly) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {
-    process.stderr.write(`check_docs: ${error.message}\n`);
+    process.stderr.write(`check-docs: ${error.message}\n`);
     process.exitCode = 2;
   }
 }

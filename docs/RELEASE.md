@@ -17,8 +17,8 @@ a stray file that the other gates never inspect.
 ## Cutting a version
 
 ```bash
-node scripts/bump_version.mjs 0.2.1     # package.json, package-lock.json, lib/paths.mjs
-node scripts/bump_version.mjs 0.2.1     # second run must report "already 0.2.1"
+node scripts/bump-version.mjs 0.2.1     # package.json, package-lock.json, lib/paths.mjs
+node scripts/bump-version.mjs 0.2.1     # second run must report "already 0.2.1"
 ```
 
 Only three files carry an authoritative version. Profile and model files carry their own

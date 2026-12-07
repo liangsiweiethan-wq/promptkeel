@@ -13,7 +13,7 @@
 [![Tests](https://img.shields.io/badge/tests-224_passing-2E7D32?style=flat-square)](#验证与质量闸门)
 [![License: MIT](https://img.shields.io/badge/License-MIT-6F675A?style=flat-square)](LICENSE)
 
-[English](README.md) · [30 分钟上手](docs/ONBOARDING.md) · [架构设计](docs/ARCHITECTURE.md) · [宣发文案包](docs/LAUNCH-KIT.md) · [参与贡献](CONTRIBUTING.md)
+[English](README.md) · [30 分钟上手](docs/ONBOARDING.md) · [架构设计](docs/ARCHITECTURE.md) · [宣发文案包](docs/LAUNCH_KIT.md) · [参与贡献](CONTRIBUTING.md)
 
 </div>
 
@@ -97,7 +97,7 @@ node bin/promptkeel.js console
 
 PromptKeel 同时提供独立的环回本地工作室（`127.0.0.1:7788`，严格受 `Host` / `Origin` / `script-src 'self'` CSP 与每进程 CSRF 令牌保护）以及仅约 25 KB 的零依赖 **DSH 右侧栏插件**（`client/client.js`，通信路由 `/promptkeel/api`）：
 
-![PromptKeel 面板预览](docs/ui-preview.png)
+![PromptKeel 面板预览](docs/assets/ui-preview.png)
 
 ---
 
@@ -153,7 +153,7 @@ npm run release:check       # 包含全量 Git 历史身份扫描与打包检查
 - **[docs/PATCHES.md](docs/PATCHES.md)** / **[docs/COMPAT.md](docs/COMPAT.md)** — DSH 原生 <!-- forge-facts:begin kind=patches -->23<!-- forge-facts:end --> 条补丁覆盖 <!-- forge-facts:begin kind=files -->18<!-- forge-facts:end --> 个文件明细与版本兼容范围
 - **[docs/LIVE_MATRIX.md](docs/LIVE_MATRIX.md)** / **[docs/PLAYBOOK.md](docs/PLAYBOOK.md)** — API 实测方法、安全边界与逐模型策略读数
 - **[docs/SESSION.md](docs/SESSION.md)** — 持续会话：落盘状态、逐轮锁定、传输降级、家族阶梯与稳定性度量
-- **[docs/LAUNCH-KIT.md](docs/LAUNCH-KIT.md)** — 中英双语 Release Notes 与多社群首发宣发文案包
+- **[docs/LAUNCH_KIT.md](docs/LAUNCH_KIT.md)** — 中英双语 Release Notes 与多社群首发宣发文案包
 - **[docs/MEASUREMENT_RULES.md](docs/MEASUREMENT_RULES.md)** — 发布任何实测数字前必须满足的八条规则，每条都能追到逼出它的那次提交
 - **[docs/RELEASE.md](docs/RELEASE.md)** — 发布前的五道门禁、版本切割与 `promptkeel` 更名迁移说明
 - **[docs/EXTREME_TEST_REPORT.md](docs/EXTREME_TEST_REPORT.md)** · **[docs/CONSOLE.md](docs/CONSOLE.md)** · **[docs/AUDIT.md](docs/AUDIT.md)** · **[docs/DEBUG.md](docs/DEBUG.md)** · **[docs/DESIGN.md](docs/DESIGN.md)** · **[docs/RELATED_PROJECTS.md](docs/RELATED_PROJECTS.md)** · **[docs/TASKS.md](docs/TASKS.md)**

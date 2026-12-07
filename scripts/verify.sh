@@ -54,7 +54,7 @@ try {
 }
 '
 echo "== docs facts"
-node scripts/check_docs.mjs --check
+node scripts/check-docs.mjs --check
 echo "== privacy"
-bash scripts/privacy_scan.sh
+bash scripts/privacy-scan.sh
 echo "VERDICT: PASS"

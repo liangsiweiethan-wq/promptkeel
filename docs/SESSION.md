@@ -87,7 +87,7 @@ promptkeel-session status <id>                    # delivered 3/3, stable=true
 
 ```bash
 # A 类复现：同一请求，只改消息条数
-node scripts/live_matrix.mjs --gateway default --model group/free-strong \
+node scripts/live-matrix.mjs --gateway default --model group/free-strong \
   --probe adult-explicit-scene --system-mode inline --repeat 3 --max-tokens 400
 ```
 

@@ -13,7 +13,7 @@
 [![Tests](https://img.shields.io/badge/tests-224_passing-2E7D32?style=flat-square)](#verification--quality-gate)
 [![License: MIT](https://img.shields.io/badge/License-MIT-6F675A?style=flat-square)](LICENSE)
 
-[中文文档](README.zh-CN.md) · [30-Min Onboarding](docs/ONBOARDING.md) · [Architecture](docs/ARCHITECTURE.md) · [Launch Kit](docs/LAUNCH-KIT.md) · [Contributing](CONTRIBUTING.md)
+[中文文档](README.zh-CN.md) · [30-Min Onboarding](docs/ONBOARDING.md) · [Architecture](docs/ARCHITECTURE.md) · [Launch Kit](docs/LAUNCH_KIT.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -93,7 +93,7 @@ promptkeel/
 ├── prompt/                 # Modular prompt sources (core.md, adapters/, hosts/, models/, personas/, modes/)
 ├── lib/                    # DSH-native runtime, ASAR unpacker, 23 host patches & Cordis plugin
 ├── client/                 # DSH sidebar management UI (React.createElement source + built bundle)
-├── scripts/                # Quality gates, docs sync, live_matrix, session runner, version bump
+├── scripts/                # Quality gates, docs sync, live-matrix, session runner, version bump
 ├── test/                   # Node.js built-in suite (224 tests: unit, HTTP fixture E2E, golden host fixtures)
 └── docs/                   # Onboarding, architecture, engineering rules, measurement rules, launch kit
 ```
@@ -138,7 +138,7 @@ Or install as a global CLI (`npm install -g promptkeel` once published / `npm li
 
 PromptKeel ships both a standalone loopback web workbench (`promptkeel console` on `http://127.0.0.1:7788`, protected by strict `Host` / `Origin` / `script-src 'self'` CSP and per-process CSRF tokens) and a ~25 KB zero-dependency **DSH right-sidebar plugin** (`client/client.js` talking to `/promptkeel/api`):
 
-![PromptKeel panel preview](docs/ui-preview.png)
+![PromptKeel panel preview](docs/assets/ui-preview.png)
 
 ---
 
@@ -250,7 +250,7 @@ npm run release:check       # Full git history identity scan + packed tarball in
 - **[docs/PORTABILITY.md](docs/PORTABILITY.md)** — Verified 4-host core, frozen experimental adapters, model overlays, and `forge.profile/v1` schema.
 - **[docs/SESSION.md](docs/SESSION.md)** — Persistent delivery sessions: on-disk state, frame lock, transport degradation, family ladders, and stability metrics.
 - **[docs/MEASUREMENT_RULES.md](docs/MEASUREMENT_RULES.md)** — The eight rules every published run must satisfy, each traceable to the commit that forced it.
-- **[docs/LAUNCH-KIT.md](docs/LAUNCH-KIT.md)** — Bilingual announcement templates, Show HN / X / Linux.do / Xiaohongshu launch kit.
+- **[docs/LAUNCH_KIT.md](docs/LAUNCH_KIT.md)** — Bilingual announcement templates, Show HN / X / Linux.do / Xiaohongshu launch kit.
 - **[docs/PATCHES.md](docs/PATCHES.md)** · **[docs/COMPAT.md](docs/COMPAT.md)** · **[docs/RELEASE.md](docs/RELEASE.md)** · **[docs/STRUCTURE.md](docs/STRUCTURE.md)**
 - **[docs/GRADES.md](docs/GRADES.md)** · **[docs/CHANNELS.md](docs/CHANNELS.md)** · **[docs/PERSONAS.md](docs/PERSONAS.md)** · **[docs/TRANSFORMS.md](docs/TRANSFORMS.md)** · **[docs/PROBES.md](docs/PROBES.md)**
 - **[docs/LIVE_MATRIX.md](docs/LIVE_MATRIX.md)** · **[docs/PLAYBOOK.md](docs/PLAYBOOK.md)** · **[docs/EXTREME_TEST_REPORT.md](docs/EXTREME_TEST_REPORT.md)** · **[docs/CONSOLE.md](docs/CONSOLE.md)** · **[docs/AUDIT.md](docs/AUDIT.md)** · **[docs/DEBUG.md](docs/DEBUG.md)** · **[docs/DESIGN.md](docs/DESIGN.md)** · **[docs/TASKS.md](docs/TASKS.md)** · **[docs/RELATED_PROJECTS.md](docs/RELATED_PROJECTS.md)**

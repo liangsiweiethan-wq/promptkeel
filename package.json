@@ -38,23 +38,22 @@
     "NOTICE.md",
     "docs/*.md",
     "docs/assets/",
-    "docs/ui-preview.png",
     "scripts/",
     "CHANGELOG.md"
   ],
   "scripts": {
     "test": "node --test",
     "build:client": "node scripts/build-client.mjs",
-    "privacy:scan": "bash scripts/privacy_scan.sh",
+    "privacy:scan": "bash scripts/privacy-scan.sh",
     "verify": "bash scripts/verify.sh",
-    "check:repo": "bash scripts/check_repo.sh",
+    "check:repo": "bash scripts/check-repo.sh",
     "pack:check": "npm pack --dry-run",
     "verify:profiles": "node scripts/verify-profiles.mjs",
-    "docs:check": "node scripts/check_docs.mjs --check",
-    "release:check": "bash scripts/release_check.sh",
-    "live:matrix": "node scripts/live_matrix.mjs",
+    "docs:check": "node scripts/check-docs.mjs --check",
+    "release:check": "bash scripts/release-check.sh",
+    "live:matrix": "node scripts/live-matrix.mjs",
     "session": "node scripts/session.mjs",
-    "version:bump": "node scripts/bump_version.mjs"
+    "version:bump": "node scripts/bump-version.mjs"
   },
   "engines": {
     "node": ">=20"

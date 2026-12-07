@@ -27,7 +27,7 @@ npm test
 
 ## Pull Request Checklist
 
-If you modify `client/src/entry.js`, rebuild the client bundle first (`npm run build:client`). If you alter patches, profiles, models, or personas, run `node scripts/check_docs.mjs`. Then run all gates:
+If you modify `client/src/entry.js`, rebuild the client bundle first (`npm run build:client`). If you alter patches, profiles, models, or personas, run `node scripts/check-docs.mjs`. Then run all gates:
 
 ```bash
 npm test

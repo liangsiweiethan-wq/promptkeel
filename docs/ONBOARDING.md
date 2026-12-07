@@ -16,7 +16,7 @@ lib/                                                            ──▶ DSH-NA
 ```
 
 > **Naming gotcha:** `lib/` is DSH-specific host runtime code, **not** a generic shared library. See [lib/README.md](../lib/README.md).
-> **Hard boundary:** `core/` must never import `lib/`. Enforced by `scripts/check_repo.sh`.
+> **Hard boundary:** `core/` must never import `lib/`. Enforced by `scripts/check-repo.sh`.
 
 ## 2. Dual-Track State Layout (5 min)
 

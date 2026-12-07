@@ -15,7 +15,7 @@ PromptKeel is designed as an offline-first local developer CLI, transactional fi
 - **Symlink & path-traversal refusal:** Both `core/executor.mjs` (`lstatSync` preflight) and `lib/paths.mjs` resolve paths within declared `project` / `user` scopes and refuse writes through symbolic links.
 - **Drift-protected rollback:** Every file modification records `beforeSha` / `afterSha` in `manifest.json` (`~/.promptkeel/plans/<id>/`). Revert refuses to overwrite externally modified files unless `--force` is specified.
 - **Fail-closed gateway guard:** Free-pool proxy banners (`chatcmpl-freeipblk*`, `[magpie/*]`) cannot spoof model deliveries (`core/gateway.mjs`).
-- **Release privacy gate:** `scripts/privacy_scan.sh` scans working trees and git history for local user paths, emails, secrets, UUIDs, and image metadata before publication.
+- **Release privacy gate:** `scripts/privacy-scan.sh` scans working trees and git history for local user paths, emails, secrets, UUIDs, and image metadata before publication.
 
 ## Reporting a Vulnerability
 

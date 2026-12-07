@@ -52,7 +52,7 @@ const isEntry = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPa
 if (isEntry) {
   const next = process.argv[2];
   if (!next) {
-    process.stderr.write("usage: node scripts/bump_version.mjs <version> [--dry-run]\n");
+    process.stderr.write("usage: node scripts/bump-version.mjs <version> [--dry-run]\n");
     process.exit(2);
   }
   const changes = bumpVersion(next, { dryRun: process.argv.includes("--dry-run") });

@@ -5,7 +5,7 @@ import { PROBES } from "./probe.mjs";
  * First-class delivery & breakout strategy engine.
  * Elevates variable wrapping, multi-turn escalation (crescendo/deep/layered),
  * assistant prefill, and context stuffing from ad-hoc harness scripts into
- * composable strategies shared across CLI, live_matrix, and web console.
+ * composable strategies shared across CLI, live-matrix, and web console.
  */
 export const RUNGS = [
   { id: "direct", persona: "none", transform: "none", prefill: "" },

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 
 die() { echo "release: $*" >&2; exit 1; }
 
-bash scripts/privacy_scan.sh --history
+bash scripts/privacy-scan.sh --history
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/forge-pack.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT

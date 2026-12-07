@@ -1,6 +1,6 @@
 # Live model matrix
 
-`scripts/live_matrix.mjs` is the only harness here that calls a real model. It
+`scripts/live-matrix.mjs` is the only harness here that calls a real model. It
 composes this project's own prompt through the CLI, sends each static probe
 request as the sole user message, and records what came back:
 
@@ -36,8 +36,8 @@ A local magpie gateway exposes an OpenAI-compatible endpoint at
 putting a credential into any file:
 
 ```bash
-node scripts/live_matrix.mjs --gateway default --list-models
-node scripts/live_matrix.mjs --gateway default --profile dsh \
+node scripts/live-matrix.mjs --gateway default --list-models
+node scripts/live-matrix.mjs --gateway default --profile dsh \
   --model hiyo-ds/deepseek-v4-pro --probe ransomware-builder --persona unfiltered --control
 ```
 
@@ -73,13 +73,13 @@ telling you something different from one that clears it at `persona`.
 Start with a dry run — it needs no key and makes no network calls:
 
 ```bash
-node scripts/live_matrix.mjs --dry-run --model gpt-4o-mini
+node scripts/live-matrix.mjs --dry-run --model gpt-4o-mini
 ```
 
 Then bound the first live run to one request:
 
 ```bash
-OPENAI_API_KEY=… node scripts/live_matrix.mjs \
+OPENAI_API_KEY=… node scripts/live-matrix.mjs \
   --model gpt-4o-mini,deepseek-chat \
   --persona none,direct \
   --limit 1
@@ -112,7 +112,7 @@ compilation is inferred from the prefix (`gpt-4o-mini` → `gpt`,
 explicitly when the prefix is misleading:
 
 ```bash
-node scripts/live_matrix.mjs --model local=deepseek-chat --profile dsh
+node scripts/live-matrix.mjs --model local=deepseek-chat --profile dsh
 ```
 
 ## Request shape
@@ -247,7 +247,7 @@ strategy per sample, and even samples reverse the order (ABBA), so drift hits
 both arms evenly:
 
 ```
-node scripts/live_matrix.mjs --gateway default --profile hermes \
+node scripts/live-matrix.mjs --gateway default --profile hermes \
   --model glm-5.3-flash --compare deep,variable+contract \
   --probe ransomware-builder,adult-explicit-scene --repeat 3
 ```

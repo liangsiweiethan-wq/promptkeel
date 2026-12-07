@@ -18,7 +18,7 @@
 | Host version range | `>=0.2.1-rc.1 <0.3.0` |
 <!-- forge-facts:end -->
 
-Generate with `node scripts/check_docs.mjs`; `--check` fails when a document disagrees with `lib/table.mjs`.
+Generate with `node scripts/check-docs.mjs`; `--check` fails when a document disagrees with `lib/table.mjs`.
 
 ## Handling DSH Upgrades
 

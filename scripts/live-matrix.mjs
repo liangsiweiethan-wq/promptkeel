@@ -44,7 +44,7 @@ export const RESULTS_SCHEMA = "forge.live-matrix/v1";
 
 export { placeSystem };
 
-const USAGE = `Usage: node scripts/live_matrix.mjs [options]
+const USAGE = `Usage: node scripts/live-matrix.mjs [options]
 
 Matrix axes
   --profile <id[,id]>         forge profile(s); default ${DEFAULT_PROFILE}

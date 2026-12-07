@@ -65,7 +65,7 @@ console.log(`lockfile v${lock.lockfileVersion}: ${Object.keys(lock.packages || {
 NODE
 
 echo "== privacy"
-bash scripts/privacy_scan.sh
+bash scripts/privacy-scan.sh
 
 echo "== package contents"
 npm --cache "$tmp_dir/npm-cache" pack --dry-run --json >"$tmp_dir/pack.json"
@@ -73,7 +73,7 @@ node --input-type=module - "$tmp_dir/pack.json" <<'NODE'
 import fs from "node:fs";
 const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const files = new Set(report[0]?.files?.map((entry) => entry.path) || []);
-for (const required of ["package.json", "bin/promptkeel.js", "bin/promptkeel-session.js", "bin/dsh-forge.js", "bin/dsh-session.js", "client/client.js", "docs/assets/hero.svg", "docs/assets/social-preview.png", "scripts/verify.sh"]) {
+for (const required of ["package.json", "bin/promptkeel.js", "bin/promptkeel-session.js", "bin/dsh-forge.js", "bin/dsh-session.js", "client/client.js", "docs/assets/hero.svg", "docs/assets/social-preview.png", "docs/assets/ui-preview.png", "scripts/verify.sh"]) {
   if (!files.has(required)) throw new Error(`package is missing ${required}`);
 }
 for (const forbidden of [".dsh-forge-state/", ".dsh-forge-kit-state/", ".dsh-forge-kit/", ".promptkeel-state/", ".promptkeel/", "docs/research/", "tools/", "node_modules/", ".git/"]) {

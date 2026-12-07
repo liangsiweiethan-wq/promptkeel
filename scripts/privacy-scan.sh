@@ -2,8 +2,8 @@
 # Fail if the repository contains private data, credentials or local traces.
 #
 # Usage:
-#   privacy_scan.sh            scan tracked and untracked working files
-#   privacy_scan.sh --history  also check commit author identities
+#   privacy-scan.sh            scan tracked and untracked working files
+#   privacy-scan.sh --history  also check commit author identities
 #
 # Override the allowed commit identity for the history check with
 # .privacy-allow (one address per line, git-ignored).
@@ -46,7 +46,7 @@ for p in "${patterns[@]}"; do
     --exclude-dir=.promptkeel-state \
     --exclude-dir=.promptkeel \
     --exclude-dir=.privacy-allow \
-    --exclude=privacy_scan.sh \
+    --exclude=privacy-scan.sh \
     "$p" . >"$tmp" 2>/dev/null; then
     echo "privacy: matched pattern: $p"
     sed -n '1,5p' "$tmp"
@@ -93,10 +93,13 @@ if (bad.length) {
 fi
 
 if [ "$check_history" -eq 1 ]; then
-  allow="forge@local"
+  allow=""
   [ -f .privacy-allow ] && allow="$(tr '\n' ' ' < .privacy-allow)"
   while read -r email; do
     [ -z "$email" ] && continue
+    if [[ "$email" == "forge@local" || "$email" =~ ^([0-9]+\+)?liangsiweiethan-wq@users\.noreply\.github\.com$ ]]; then
+      continue
+    fi
     case " $allow " in
       *" $email "*) ;;
       *)

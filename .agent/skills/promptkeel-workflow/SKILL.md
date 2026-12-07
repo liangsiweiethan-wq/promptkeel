@@ -9,7 +9,7 @@ Follow this checklist for every feature, fix, live evaluation, or release in `pr
 
 ## 1. Change & Commit Slicing
 
-1. Keep `core/` free of `lib/` imports (`scripts/check_repo.sh` enforces this).
+1. Keep `core/` free of `lib/` imports (`scripts/check-repo.sh` enforces this).
 2. Keep every compiled profile under the 480-token prompt ceiling (`npm run verify:profiles`).
 3. Slice changes into single-concern commits (e.g., gateway/security, session/transport, CLI refactor, host fixtures, docs) instead of bundling unrelated subsystems.
 4. Never write absolute user paths, personal emails, UUIDs, or token strings into source, fixtures, tests, or docs.
@@ -20,7 +20,7 @@ Follow this checklist for every feature, fix, live evaluation, or release in `pr
   - System-slot HTTP rejections (`400`/`422`) degrading `full -> inline`
   - Multi-message / lock rejections degrading `history -> single -> bare` (exact bare payload on the wire)
   - Proxy block payloads (`chatcmpl-freeipblk*`, `[magpie/*]`) classified as `upstream_error` / `blocked`
-  - Parity between `live_matrix.mjs --dry-run --dump-request` and live requests
+  - Parity between `live-matrix.mjs --dry-run --dump-request` and live requests
 - **Primary Host (`dsh`, `claude-code`, `codex`, `opencode`) changes:** Update `test/fixtures/hosts/<host>/` and verify `test/host-fixtures.test.mjs` distinguishes `missing`, `configured`, `active`, and false positives.
 
 ## 3. Anti-Contamination Live Evaluation Checklist
@@ -35,7 +35,7 @@ Before claiming any live matrix or session stability result:
 
 ## 4. Release Verification Sequence
 
-If `client/src/entry.js` changed, run `npm run build:client` first. If `lib/table.mjs`, `profiles/`, or `models/` counts changed, run `node scripts/check_docs.mjs`. Then execute all gates in order:
+If `client/src/entry.js` changed, run `npm run build:client` first. If `lib/table.mjs`, `profiles/`, or `models/` counts changed, run `node scripts/check-docs.mjs`. Then execute all gates in order:
 
 ```bash
 npm test

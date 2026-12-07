@@ -29,16 +29,16 @@ profiles/ models/      13 个宿主 profile、7 个模型家族叠加配置
 prompt/                模块化提示词：core.md、hosts/*.md、models/*.md、personas/*.md、modes/*.md
 lib/                   DSH 宿主原生引擎、ASAR 拆包、23 条版本门控补丁与 Cordis 插件（详见 lib/README.md）
 client/                DSH 侧边栏插件源码（React.createElement + 工作台 tab）与预编译产物
-scripts/               检查与发布工具：check_repo / check_docs / privacy_scan / release_check / bump_version / build-client / live_matrix / session
+scripts/               检查与发布工具：check-repo / check-docs / privacy-scan / release-check / bump-version / build-client / live-matrix / session
 scripts/fixtures/      可复现的端点测试替身（system-rejecting-gateway 等），配合 test/session-e2e.test.mjs 端到端校验
 test/fixtures/hosts/   4 个主力宿主的黄金探测目录快照（test/host-fixtures.test.mjs）
 ```
 
 ## 工程铁律
 
-1. `core/` 禁止 import `lib/`（由 `scripts/check_repo.sh` 强制拦截）。
+1. `core/` 禁止 import `lib/`（由 `scripts/check-repo.sh` 强制拦截）。
 2. 每个 profile 编译产出的系统提示词必须 **< 480 token**，单个片段 **< 1400 字节**（由 `test/budget.test.mjs` 强制拦截）。
-3. 文档中的补丁、档案、模型、人设及运行环境指标由 `scripts/check_docs.mjs` 自动同步与校验。
-4. 版本号只有三处权威：`package.json`、`package-lock.json` 根元数据、`lib/paths.mjs` 回退串，由 `scripts/bump_version.mjs` 一次改齐、`scripts/check_repo.sh` 反向校验（并校验 `CHANGELOG.md` 有对应版本小节）。
+3. 文档中的补丁、档案、模型、人设及运行环境指标由 `scripts/check-docs.mjs` 自动同步与校验。
+4. 版本号只有三处权威：`package.json`、`package-lock.json` 根元数据、`lib/paths.mjs` 回退串，由 `scripts/bump-version.mjs` 一次改齐、`scripts/check-repo.sh` 反向校验（并校验 `CHANGELOG.md` 有对应版本小节）。
 5. 默认运行与测试状态落盘于 `$XDG_STATE_HOME/promptkeel` 或 `~/.promptkeel`（可通过 `--state` / `PROMPTKEEL_STATE` 或兼容变量 `DSH_FORGE_KIT_STATE`、`DSH_FORGE_STATE` 指定），DSH 原生备份位于 `~/.dsh/promptkeel/`，不污染真实工作区。
 6. 任何传输/会话改动、主力宿主变更与提交切片规则遵守 [ENGINEERING_RULES.md](ENGINEERING_RULES.md)。

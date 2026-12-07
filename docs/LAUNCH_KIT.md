@@ -139,7 +139,7 @@ Repo: https://github.com/liangsiweiethan-wq/promptkeel
 1. **封面图**：使用 `docs/assets/hero.svg` 深海石板绿金架构主视觉，突出「零漂移编译 · SHA-256 回滚 · 零依赖」。
 2. **图 2（痛点对照）**：「手改 AGENTS.md / CLAUDE.md 反复覆盖漂移」vs「PromptKeel 模块化编译 + `< 480` Token 硬上限」。
 3. **图 3（回滚与安全）**：展示 `apply -> manifest.json (beforeSha / afterSha) -> verify-plan -> revert-plan` 的可逆闭环。
-4. **图 4（本地工作台）**：直接截取 `docs/ui-preview.png` / `127.0.0.1:7788` 暗色工作台界面。
+4. **图 4（本地工作台）**：直接截取 `docs/assets/ui-preview.png` / `127.0.0.1:7788` 暗色工作台界面。
 5. **图 5（30 秒命令卡）**：4 行开箱命令 + GitHub 主页地址。
 
 **小红书正文：**

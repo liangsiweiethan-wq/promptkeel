@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { sessionMain } from "../scripts/session.mjs";
-import { run as liveMatrixRun } from "../scripts/live_matrix.mjs";
+import { run as liveMatrixRun } from "../scripts/live-matrix.mjs";
 import { sendRequest, verdictOf, CLASSIFIER_VERSION, classifierHash } from "../core/gateway.mjs";
 import { loadSession, readFamilyStats } from "../core/session.mjs";
 
@@ -168,7 +168,7 @@ test("e2e: dsh-session matrix dry-run creates zero session files and prints defi
   assert.match(output, /history/);
 });
 
-test("e2e: live_matrix dry-run and live request match under inline+variable and stamp classifier metadata", async (t) => {
+test("e2e: live-matrix dry-run and live request match under inline+variable and stamp classifier metadata", async (t) => {
   const captured = [];
   const gatewayUrl = await startFixtureServer(t, (req, res, body) => {
     if (req.url.endsWith("/chat/completions")) captured.push(body);
