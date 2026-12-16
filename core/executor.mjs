@@ -4,9 +4,11 @@ import path from "node:path";
 import { fail } from "./errors.mjs";
 import { sha256 } from "./prompt.mjs";
 import { getProvider } from "./provider.mjs";
+import { FILE_OPS, PREVIEW_SCHEMA, stageFile, fileChanges, checkFilePreview } from "./executor-preview.mjs";
+import { prepareRestore, verifyFile } from "./executor-integrity.mjs";
 import {
   randomId, sha256Bytes, readBytes, ensureNotSymlink, writeAtomic,
-  mergeBlock, mergeJson, mergeToml, mergeYaml, mergeFile,
+  mergeBlock, mergeJson, mergeToml, mergeYaml,
 } from "./executor-merge.mjs";
 
 export { mergeBlock, mergeJson, mergeToml, mergeYaml };
@@ -33,78 +35,22 @@ function dshProvider(actions) {
   return actions.length ? getProvider("dsh.patches") : null;
 }
 
-function previewFile(action) {
-  ensureNotSymlink(action.path);
-  const before = readBytes(action.path);
-  const existing = before ? before.toString("utf8") : "";
-  const next = mergeFile(existing, action);
-  return {
-    path: action.path,
-    op: action.op,
-    existed: before !== null,
-    beforeSha: before ? sha256Bytes(before) : null,
-    afterSha: sha256Bytes(Buffer.from(next)),
-    changed: before === null || before.toString("utf8") !== next,
-  };
-}
-
-function previewRecord(preview) {
-  if (!preview || typeof preview !== "object") return null;
-  if (preview.schema !== "forge.preview/v1") return { code: "preview-schema", message: `unsupported preview ${preview.schema || "(missing)"}` };
-  if (!Array.isArray(preview.files)) return { code: "preview-files", message: "preview files must be an array" };
-  return null;
-}
-
-/**
- * Compare a previously generated dry-run preview with the current files.
- * This is intentionally opt-in so existing callers that apply immediately
- * retain their behavior; callers that show a preview must pass it back.
- */
+/** Compare against the compiled plan, never against a path supplied by the preview. */
 export function checkPreview(plan, preview) {
-  const invalid = previewRecord(preview);
-  if (invalid) return { ok: false, ...invalid, conflicts: [] };
-  if (preview.planId !== plan.planId) {
-    return {
-      ok: false,
-      code: "preview-plan-mismatch",
-      message: `preview belongs to plan ${preview.planId || "(missing)"}, received ${plan.planId}`,
-      conflicts: [],
-    };
-  }
-  const conflicts = [];
-  for (const expected of preview.files) {
-    ensureNotSymlink(expected.path);
-    const current = readBytes(expected.path);
-    const currentSha = current ? sha256Bytes(current) : null;
-    const currentExists = current !== null;
-    if (currentExists !== Boolean(expected.existed) || currentSha !== (expected.beforeSha || null)) {
-      conflicts.push({
-        path: expected.path,
-        reason: "modified-after-preview",
-        expected: { existed: Boolean(expected.existed), beforeSha: expected.beforeSha || null },
-        current: { existed: currentExists, beforeSha: currentSha },
-      });
-    }
-  }
-  return conflicts.length
-    ? { ok: false, code: "preview-conflict", message: "refusing to overwrite files changed after preview", conflicts }
-    : { ok: true, conflicts: [] };
+  return checkFilePreview(plan.planId, fileChanges(plan), preview);
 }
-
-const FILE_ACTION_OPS = ["write-file", "write-shim", "merge-block", "merge-json", "merge-toml", "merge-yaml"];
 
 export function previewPlan(plan, { env = {} } = {}) {
-  const fileActions = plan.actions.filter((a) => FILE_ACTION_OPS.includes(a.op));
   const patches = actionPatches(plan.actions);
   const provider = dshProvider(patches);
-  const changes = fileActions.map(previewFile);
+  const changes = fileChanges(plan);
   return {
     ok: !(plan.budget && plan.budget.ok === false),
     dryRun: true,
     planId: plan.planId,
     changes,
     preview: {
-      schema: "forge.preview/v1",
+      schema: PREVIEW_SCHEMA,
       planId: plan.planId,
       createdAt: new Date().toISOString(),
       files: changes.map(({ path: file, op, existed, beforeSha, afterSha }) => ({ path: file, op, existed, beforeSha, afterSha })),
@@ -116,35 +62,20 @@ export function previewPlan(plan, { env = {} } = {}) {
 
 /**
  * Apply a compiled plan transactionally. All file bytes are backed up before
- * the first write; any failure restores every touched file.
+ * the first target write; compensate only writes that still match our output.
  */
 export function applyPlan(plan, { dryRun = false, env = {}, yes = false, preview = null } = {}) {
-  const fileActions = plan.actions.filter((a) => FILE_ACTION_OPS.includes(a.op));
+  if (plan.budget?.ok === false) {
+    return { ok: false, reason: "budget-exceeded", planId: plan.planId, budget: plan.budget, changes: fileChanges(plan) };
+  }
+  if (dryRun || !yes) return previewPlan(plan, { env });
+  const fileActions = plan.actions.filter((a) => FILE_OPS.has(a.op));
   const patches = actionPatches(plan.actions);
   const provider = dshProvider(patches);
-  const previews = fileActions.map(previewFile);
-  if (plan.budget && plan.budget.ok === false) {
-    return { ok: false, reason: "budget-exceeded", planId: plan.planId, budget: plan.budget, changes: previews };
-  }
-  if (dryRun || !yes) {
-    return {
-      ok: true,
-      dryRun: true,
-      planId: plan.planId,
-      changes: previews,
-      preview: {
-        schema: "forge.preview/v1",
-        planId: plan.planId,
-        createdAt: new Date().toISOString(),
-        files: previews.map(({ path: file, op, existed, beforeSha, afterSha }) => ({ path: file, op, existed, beforeSha, afterSha })),
-      },
-      dsh: patches.length ? provider.preview(patches, env) : null,
-      message: "preview only; pass the preview back to applyPlan to enforce SHA conflict checks",
-    };
-  }
-  if (preview) {
-    const checked = checkPreview(plan, preview);
-    if (!checked.ok) return { ok: false, planId: plan.planId, ...checked };
+  const staged = fileActions.map(stageFile);
+  if (preview !== null) {
+    const checked = checkFilePreview(plan.planId, staged.map((s) => s.row), preview);
+    if (!checked.ok) return { ...checked, planId: plan.planId };
   }
   const root = stateRoot(env);
   const id = randomId();
@@ -163,23 +94,10 @@ export function applyPlan(plan, { dryRun = false, env = {}, yes = false, preview
   };
   const touched = [];
   try {
-    for (let i = 0; i < fileActions.length; i += 1) {
-      const action = fileActions[i];
-      const before = readBytes(action.path);
-      const backup = path.join(dir, "files", `${String(i).padStart(3, "0")}.bak`);
-      if (before !== null) {
-        ensureNotSymlink(action.path);
-        fs.writeFileSync(backup, before);
-      }
-      manifest.files.push({
-        path: action.path,
-        op: action.op,
-        existed: before !== null,
-        beforeSha: before ? sha256Bytes(before) : null,
-        backup: before === null ? null : path.relative(dir, backup),
-        afterSha: null,
-      });
-      touched.push(manifest.files[manifest.files.length - 1]);
+    for (const [i, { before, row }] of staged.entries()) {
+      const backup = row.existed ? path.join("files", String(i).padStart(3, "0") + ".bak") : null;
+      if (backup) fs.writeFileSync(path.join(dir, backup), before);
+      manifest.files.push({ ...row, backup });
     }
     let dshResult = null;
     if (patches.length) {
@@ -194,18 +112,21 @@ export function applyPlan(plan, { dryRun = false, env = {}, yes = false, preview
         provider: provider.id,
       };
     }
-    for (let i = 0; i < fileActions.length; i += 1) {
+    for (const [i, { before, after, row }] of staged.entries()) {
       const action = fileActions[i];
-      const record = manifest.files[i];
-      const before = record.existed ? fs.readFileSync(path.join(dir, record.backup)) : Buffer.alloc(0);
-      const next = mergeFile(before.toString("utf8"), action);
-      if (!record.existed && next.trim() === "") continue;
-      const defaultMode = action.mode ?? (action.op === "write-shim" ? 0o755 : 0o644);
-      const mode = record.existed
-        ? ((fs.statSync(action.path).mode & 0o777) | (action.op === "write-shim" ? 0o755 : 0))
-        : defaultMode;
-      writeAtomic(action.path, Buffer.from(next), mode);
-      record.afterSha = sha256Bytes(Buffer.from(next));
+      ensureNotSymlink(row.path);
+      const current = readBytes(row.path);
+      if (current === null ? before !== null : before === null || !current.equals(before)) {
+        fail("preview-conflict", "file changed during apply", { path: row.path });
+      }
+      if (after === null) continue;
+      const oldMode = row.existed ? fs.statSync(row.path).mode & 0o777 : null;
+      const mode = row.existed
+        ? oldMode | (action.op === "write-shim" ? 0o755 : 0)
+        : action.mode ?? (action.op === "write-shim" ? 0o755 : 0o644);
+      if (row.beforeSha === row.afterSha && mode === oldMode) continue;
+      writeAtomic(row.path, after, mode);
+      touched.push({ row, before, oldMode });
     }
     manifest.status = "applied";
     writeAtomic(path.join(dir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
@@ -218,17 +139,16 @@ export function applyPlan(plan, { dryRun = false, env = {}, yes = false, preview
         if (!result.ok) rollbackErrors.push(result);
       } catch (err) { rollbackErrors.push(err.message); }
     }
-    for (const record of [...touched].reverse()) {
+    // Preparing backups does not make a target ours to restore or remove.
+    for (const { row, before, oldMode } of touched.reverse()) {
       try {
-        if (record.existed) {
-          const backup = path.join(dir, record.backup);
-          if (fs.existsSync(backup)) {
-            const mode = fs.existsSync(record.path) ? fs.statSync(record.path).mode & 0o777 : 0o644;
-            writeAtomic(record.path, fs.readFileSync(backup), mode);
-          }
-        } else if (fs.existsSync(record.path)) {
-          fs.unlinkSync(record.path);
-        }
+        ensureNotSymlink(row.path);
+        const current = readBytes(row.path);
+        if (current === null && !row.existed) continue;
+        if (current === null || sha256Bytes(current) !== row.afterSha) {
+          rollbackErrors.push({ path: row.path, reason: "modified-after-apply" });
+        } else if (row.existed) writeAtomic(row.path, before, oldMode);
+        else fs.unlinkSync(row.path);
       } catch (err) { rollbackErrors.push(err.message); }
     }
     return { ok: false, code: error.code || "apply-failed", error: error.message, details: error.details || {}, rollbackErrors };
@@ -257,10 +177,11 @@ export function listPlans(env = {}) {
   });
 }
 
-/** Revert one plan, checking every post-apply hash before touching any file. */
+/** Revert one plan. Force may waive target drift, never original backup integrity. */
 export function revertPlan(id, { force = false, env = {} } = {}) {
   const { manifest, dir } = readManifest(id, env);
   if (manifest.status !== "applied") fail("manifest-status", `plan ${id} is not applied`);
+  const originals = prepareRestore(dir, manifest.files);
   const drift = [];
   for (const record of manifest.files) {
     let stat = null;
@@ -277,6 +198,14 @@ export function revertPlan(id, { force = false, env = {} } = {}) {
       drift.push({ path: record.path, reason: "symlink-target" });
       continue;
     }
+    if (!stat.isFile()) {
+      drift.push({ path: record.path, reason: "target-not-file" });
+      continue;
+    }
+    if (!record.existed && record.afterSha === null) {
+      drift.push({ path: record.path, reason: "never-written" });
+      continue;
+    }
     const current = sha256Bytes(fs.readFileSync(record.path));
     if (record.afterSha && current !== record.afterSha && !force) drift.push({ path: record.path, reason: "modified-after-apply" });
   }
@@ -289,9 +218,9 @@ export function revertPlan(id, { force = false, env = {} } = {}) {
       }
       if (record.existed) {
         const mode = fs.existsSync(record.path) ? fs.statSync(record.path).mode & 0o777 : (record.op === "write-shim" ? 0o755 : 0o644);
-        writeAtomic(record.path, fs.readFileSync(path.join(dir, record.backup)), mode);
+        writeAtomic(record.path, originals.get(record), mode);
       }
-      else if (fs.existsSync(record.path)) fs.unlinkSync(record.path);
+      else if (record.afterSha !== null && fs.existsSync(record.path)) fs.unlinkSync(record.path);
     } catch (error) { errors.push({ path: record.path, error: error.message }); }
   }
   if (manifest.dsh?.backupDir) {
@@ -305,13 +234,9 @@ export function revertPlan(id, { force = false, env = {} } = {}) {
 }
 
 export function verifyPlan(id, env = {}) {
-  const { manifest } = readManifest(id, env);
+  const { manifest, dir } = readManifest(id, env);
   if (manifest.status !== "applied") return { ok: false, id, status: manifest.status, rows: [] };
-  const rows = manifest.files.map((record) => {
-    const exists = fs.existsSync(record.path);
-    const current = exists ? sha256Bytes(fs.readFileSync(record.path)) : null;
-    return { path: record.path, ok: exists && current === record.afterSha, current, expected: record.afterSha };
-  });
+  const rows = manifest.files.map((record, index) => verifyFile(dir, record, index));
   if (manifest.dsh?.patches?.length) {
     const result = getProvider(manifest.dsh.provider || "dsh.patches").verify(manifest.dsh, env);
     rows.push({ dsh: true, ok: result.ok, patches: result.patches });

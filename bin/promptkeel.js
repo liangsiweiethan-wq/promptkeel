@@ -6,7 +6,7 @@ import { VERSION } from "../lib/paths.mjs";
 import { sessionMain } from "../scripts/session.mjs";
 import { initCli, command, positional, optionValue, out, usage } from "./commands/shared.mjs";
 import { cmdDoctor, cmdStatus, cmdApply, cmdUpgrade, cmdRevert, cmdVerify, cmdExplain, cmdUnpack, cmdAdapt, cmdProfile, cmdPrompt, cmdPreset, cmdCollect, cmdLog } from "./commands/dsh.mjs";
-import { cmdCompile, cmdForgeApply, cmdPlans, cmdVerifyPlan, cmdRevertPlan, cmdProfiles, cmdHosts, cmdModels, cmdPersonas, cmdTransforms, cmdProbe, cmdChannels, cmdGrades, cmdShim, cmdAudit, cmdSnapshot } from "./commands/plan.mjs";
+import { cmdCompile, cmdDiff, cmdForgeApply, cmdPlans, cmdVerifyPlan, cmdRevertPlan, cmdProfiles, cmdHosts, cmdModels, cmdPersonas, cmdTransforms, cmdProbe, cmdChannels, cmdGrades, cmdShim, cmdAudit, cmdSnapshot } from "./commands/plan.mjs";
 import { cmdStrategies, cmdRun, cmdConsole } from "./commands/runtime.mjs";
 
 registerProvider(dshProvider);
@@ -35,6 +35,7 @@ async function main() {
       case "log": cmdLog(); break;
       case "audit": cmdAudit(); break;
       case "compile": cmdCompile(); break;
+      case "diff": cmdDiff(); break;
       case "apply-profile": cmdForgeApply(); break;
       case "plans": cmdPlans(); break;
       case "verify-plan": cmdVerifyPlan(); break;

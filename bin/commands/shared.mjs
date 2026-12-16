@@ -181,6 +181,7 @@ Usage:
   promptkeel shim --binary <path> [--prompt <file>] [--env K=V] [--out <file>]
   promptkeel compile [profile] [--model <id>] [--mode <mode>] [--persona <id>] [--persona-mode off|replace|strict|append] [--transform base64|rot13|leet|vowels|morse|ascii|reverse|split] [--home <dir>] [--project <dir>] [--budget 3200] [--out plan.json]
   promptkeel apply --profile <profile> [--model <model>] [--home <dir>] [--project <dir>] [--state <dir>] [--preview file] [--dry-run|--yes]
+  promptkeel diff --profile <id> [--project <dir>] [--json]   file content: 0 clean, 2 changes, 1 error
   promptkeel plans [--json]
   promptkeel verify-plan <plan-id> [--json]
   promptkeel revert-plan <plan-id> [--force]

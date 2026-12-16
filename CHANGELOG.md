@@ -2,6 +2,21 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Read-only `diff --profile <id> [--json]` for file profiles, with content counts and separate exit codes for clean (0), changed (2) and failed (1).
+
+### Fixed
+
+- Bind saved file previews to the actual targets, operations and input/output hashes. Reject missing or conflicting entries, invalid preview files and direct preview/target collisions. The workbench requires a preview and shows the number of files with changed content.
+- Stage reviewed bytes once, avoid rewriting unchanged files and limit failure compensation to our completed writes. Recheck each target before writing.
+- Validate experimental batch previews before the first plan, reject duplicate plan IDs and over-budget plans, release locks after rejected replays, and compensate on batch manifest failures.
+
+- `verify-plan` now distinguishes changed targets from unusable file backups. `revert-plan` validates all original bytes before changing any target and reports `backup-invalid` on failure, even with `--force`.
+- An empty write skipped for a missing file no longer fails verification or lets rollback delete a later, unrelated file.
+
 ## [0.2.0] - 2026-11-19
 
 First release of **PromptKeel (`promptkeel`)** (rebranded from `dsh-forge` / `dsh-forge-kit`) with a verified 4-host core (`dsh`, `claude-code`, `codex`, `opencode`) backed by golden fixtures, a hardened persistent delivery session loop (`promptkeel session` / `promptkeel-session`), and strict anti-regression / measurement guardrails.

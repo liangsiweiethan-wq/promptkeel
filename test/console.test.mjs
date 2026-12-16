@@ -149,6 +149,20 @@ test("interactive workbench enforces CSRF/Origin and compiles, probes, applies, 
     assert.equal(compiled.ok, true);
     assert.equal(compiled.plan.delivery.grade, "replace-full");
 
+    for (const [preview, status, code] of [
+      [null, 400, "preview-required"],
+      [{ ...compiled.preview.preview, files: [] }, 409, "preview-conflict"],
+    ]) {
+      const rejected = await fetch(`${base}/api/apply-plan`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forge-csrf": csrf },
+        body: JSON.stringify({ profile: "codex", model: "gpt", strategy: "variable+contract", preview, confirm: true }),
+      });
+      assert.equal(rejected.status, status);
+      assert.equal((await rejected.json()).code, code);
+      assert.deepEqual(fs.readdirSync(projectDir), []);
+    }
+
     const appliedRes = await fetch(`${base}/api/apply-plan`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-forge-csrf": csrf },

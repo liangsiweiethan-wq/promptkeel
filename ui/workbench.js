@@ -65,7 +65,7 @@
     const text = await res.text();
     let data = {};
     try { data = JSON.parse(text); } catch { data = { ok: false, error: text || res.statusText }; }
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (!res.ok) throw new Error(data.error || data.message || `HTTP ${res.status}`);
     return data;
   }
 
@@ -96,9 +96,12 @@
       strategy: controls.strategy?.value || "none",
     });
 
-    async function doCompile() {
+    let currentRequest = 0;
+    async function doCompile(request = params()) {
+      const serial = ++currentRequest;
       try {
-        const res = await api("/api/compile", "POST", params());
+        const res = await api("/api/compile", "POST", request);
+        if (serial !== currentRequest) return null;
         const plan = res.plan;
         if (metaOut) {
           const hint = plan.delivery?.improvements?.length ? ` · hint: ${plan.delivery.improvements[0]}` : "";
@@ -110,7 +113,7 @@
           const changeByPath = new Map((res.preview?.changes || []).map((c) => [c.path, c]));
           for (const a of plan.actions) {
             const c = a.path ? changeByPath.get(a.path) : null;
-            const statusText = !c ? (a.op === "dsh-patches" ? "host-patch" : "virtual") : !c.existed ? "create" : c.changed ? "modify" : "unchanged";
+            const statusText = !c ? (a.op === "dsh-patches" ? "host-patch" : "virtual") : !c.changed ? "unchanged" : c.existed ? "modify" : "create";
             actionsOut.appendChild(el("tr", {}, [
               el("td", { className: "mono", textContent: a.op }),
               el("td", { className: "mono", textContent: a.kind }),
@@ -126,7 +129,7 @@
       }
     }
 
-    document.getElementById("wb-compile-btn")?.addEventListener("click", doCompile);
+    document.getElementById("wb-compile-btn")?.addEventListener("click", () => doCompile());
     document.getElementById("wb-copy-btn")?.addEventListener("click", async () => {
       const text = promptOut?.textContent || "";
       if (!text) return;
@@ -147,16 +150,23 @@
       }
     });
     document.getElementById("wb-apply-btn")?.addEventListener("click", async () => {
-      const compiled = await doCompile();
+      const request = params();
+      const compiled = await doCompile(request);
       if (!compiled) return;
+      const files = compiled.preview.changes;
+      const changed = files.filter((f) => f.changed).length;
+      const native = compiled.plan.actions.some((a) => a.op === "dsh-patches") ? " Native host patches are separate." : "";
       const ok = await confirmDialog({
         title: "Apply compiled plan to workspace?",
-        message: `Profile ${compiled.plan.profile.id} (${compiled.plan.delivery.grade}) will write ${compiled.preview?.changes?.length ?? 0} file change(s) and record a reversible backup manifest.`,
+        message: `Profile ${compiled.plan.profile.id} (${compiled.plan.delivery.grade}): ${changed} of ${files.length} files have content changes.${native} A backup manifest will be recorded.`,
         confirmLabel: "Apply Plan",
       });
       if (!ok) return;
+      if (JSON.stringify(request) !== JSON.stringify(params())) {
+        return showToast("Options changed. Review the new plan before applying.", "bad");
+      }
       try {
-        const res = await api("/api/apply-plan", "POST", { ...params(), preview: compiled.preview.preview, confirm: true });
+        const res = await api("/api/apply-plan", "POST", { ...request, preview: compiled.preview.preview, confirm: true });
         showToast(res.ok ? `Applied plan ${res.id}` : (res.error || "apply failed"), res.ok ? "ok" : "bad");
       } catch (err) {
         showToast(err.message, "bad");
@@ -170,7 +180,7 @@
         showToast(err.message, "bad");
       }
     });
-    for (const node of Object.values(controls)) node?.addEventListener("change", doCompile);
+    for (const node of Object.values(controls)) node?.addEventListener("change", () => doCompile());
     doCompile();
   }
 

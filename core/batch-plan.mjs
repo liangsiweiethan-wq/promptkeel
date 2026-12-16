@@ -4,10 +4,10 @@ import crypto from "node:crypto";
 import { DSH_PATCH_IDS } from "./contract.mjs";
 import { verifyCompiled, previewPlan } from "./executor.mjs";
 import { sha256 } from "./prompt.mjs";
+import { FILE_OPS, PREVIEW_SCHEMA, compareFiles } from "./executor-preview.mjs";
 
-export const FILE_OPS = new Set(["write-file", "write-shim", "merge-block", "merge-json", "merge-toml", "merge-yaml"]);
+export { FILE_OPS, PREVIEW_SCHEMA };
 export const BATCH_SCHEMA = "forge.batch/v1";
-export const PREVIEW_SCHEMA = "forge.preview/v1";
 
 export function stableJson(value) {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
@@ -129,11 +129,15 @@ export function normalisePlans(batch) {
     return { error: { code: "batch-schema", message: `batch must have schema ${BATCH_SCHEMA} and plans[]` } };
   }
   const errors = [];
+  const ids = new Set();
   for (const plan of batch.plans) {
     if (!plan || plan.schema !== "forge.plan/v1" || !Array.isArray(plan.actions)) {
       errors.push({ code: "plan-schema", message: "batch contains an unsupported plan" });
       continue;
     }
+    if (ids.has(plan.planId)) errors.push({ code: "batch-duplicate-plan", message: "each batch plan ID must be unique" });
+    ids.add(plan.planId);
+    if (plan.budget?.ok === false) errors.push({ code: "budget-exceeded", message: "a batch plan exceeds its budget" });
     const verify = verifyCompiled(plan);
     if (!verify.ok) errors.push({ code: "plan-invalid", message: "compiled plan failed verification", details: verify });
     for (const action of plan.actions) {
@@ -218,16 +222,6 @@ export function clonePlansForApply(plans, winnerByKey, persistedTargets = []) {
   });
 }
 
-function readCurrent(file) {
-  try {
-    const bytes = fs.readFileSync(file);
-    return { exists: true, sha256: crypto.createHash("sha256").update(bytes).digest("hex") };
-  } catch (error) {
-    if (error.code === "ENOENT") return { exists: false, sha256: null };
-    throw error;
-  }
-}
-
 export function previewFilesFromPlans(plans, env) {
   const files = [];
   const planPreviews = [];
@@ -246,49 +240,49 @@ export function previewFilesFromPlans(plans, env) {
   };
 }
 
-export function checkBatchPreview(batch, plans, preview) {
-  if (!preview) return { ok: true, conflicts: [] };
-  if (preview.schema !== PREVIEW_SCHEMA) return { ok: false, code: "preview-schema", message: `unsupported preview ${preview.schema || "(missing)"}`, conflicts: [] };
-  if (preview.batchId && preview.batchId !== batch.batchId) return { ok: false, code: "preview-batch-mismatch", message: `preview belongs to batch ${preview.batchId}, received ${batch.batchId}`, conflicts: [] };
-  const expected = new Map();
-  for (const group of preview.plans || []) {
-    for (const file of group.files || []) expected.set(`${group.planId}\u0000${file.path}`, file);
+export function checkBatchPreview(batch, plans, preview, generated) {
+  if (preview == null) return { ok: true, conflicts: [] };
+  const invalid = (code, message) => ({ ok: false, code, message, conflicts: [] });
+  if (preview.schema !== PREVIEW_SCHEMA) return invalid("preview-schema", "expected forge.preview/v1");
+  if (preview.batchId !== undefined && preview.batchId !== batch.batchId) {
+    return invalid("preview-batch-mismatch", "preview belongs to another batch");
   }
-  // Also accept the flattened extension used by early callers.
-  for (const file of preview.files || []) expected.set(`${file.planId || ""}\u0000${file.path}`, file);
+  // Preserve both historical wire formats. When both are supplied, neither
+  // may cover up missing or stale entries in the other.
+  const current = generated ?? previewFilesFromPlans(plans, {});
   const conflicts = [];
-  const seen = new Set();
-  for (const plan of plans) {
-    for (const action of plan.actions) {
-      if (!FILE_OPS.has(action.op)) continue;
-      const key = `${plan.planId}\u0000${action.path}`;
-      const item = expected.get(key) || expected.get(`\u0000${action.path}`);
-      if (!item) {
-        conflicts.push({ path: action.path, planId: plan.planId, reason: "missing-preview" });
+  if (preview.files !== undefined) {
+    if (!Array.isArray(preview.files)) return invalid("preview-files", "expected files[]");
+    conflicts.push(...compareFiles(current.files, preview.files));
+  }
+  if (preview.plans !== undefined) {
+    if (!Array.isArray(preview.plans)) return invalid("preview-files", "expected plans[]");
+    const groups = new Map(current.plans.map((p) => [p.planId, p.files]));
+    for (const group of preview.plans) {
+      const files = groups.get(group?.planId);
+      if (!files || !Array.isArray(group.files)) {
+        conflicts.push({ reason: "invalid-preview-group" });
         continue;
       }
-      seen.add(key);
-      const current = readCurrent(action.path);
-      if (current.exists !== Boolean(item.existed) || current.sha256 !== (item.beforeSha || null)) {
-        conflicts.push({ path: action.path, planId: plan.planId, reason: "modified-after-preview", expected: { exists: Boolean(item.existed), beforeSha: item.beforeSha || null }, current });
-      }
+      groups.delete(group.planId);
+      for (const issue of compareFiles(files, group.files)) conflicts.push({ planId: group.planId, ...issue });
     }
-  }
-  for (const key of expected.keys()) {
-    if (!seen.has(key) && key.includes("\u0000")) {
-      // Extra entries do not authorize writes and are kept as a visible conflict.
-      const [planId, file] = key.split("\u0000");
-      if (planId) conflicts.push({ path: file, planId, reason: "unexpected-preview-target" });
-    }
-  }
-  return conflicts.length ? { ok: false, code: "preview-conflict", message: "refusing to overwrite files changed after batch preview", conflicts } : { ok: true, conflicts: [] };
+    for (const planId of groups.keys()) conflicts.push({ planId, reason: "missing-preview-group" });
+  } else if (preview.files === undefined) return invalid("preview-files", "expected files[] or plans[]");
+  return conflicts.length
+    ? { ok: false, code: "preview-conflict", message: "batch differs from preview; review a fresh preview", conflicts }
+    : { ok: true, conflicts: [] };
 }
 
 export function writeJsonAtomic(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(3).toString("hex")}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
-  fs.renameSync(tmp, file);
+  try { fs.renameSync(tmp, file); }
+  catch (error) {
+    try { fs.unlinkSync(tmp); } catch {}
+    throw error;
+  }
 }
 
 export function acquireLock(root, batchId) {
@@ -302,7 +296,10 @@ export function acquireLock(root, batchId) {
     fs.closeSync(fd);
     return file;
   } catch (error) {
-    if (fd !== undefined) { try { fs.closeSync(fd); } catch {} }
+    if (fd !== undefined) {
+      try { fs.closeSync(fd); } catch {}
+      try { fs.unlinkSync(file); } catch {}
+    }
     if (error.code === "EEXIST") return null;
     throw error;
   }
