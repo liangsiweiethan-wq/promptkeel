@@ -3,6 +3,8 @@ import path from "node:path";
 import { loadModel, listProfiles, listModels } from "../../core/contract.mjs";
 import { compile } from "../../core/compile.mjs";
 import { applyPlan, revertPlan, listPlans, verifyPlan } from "../../core/executor.mjs";
+import { writeAtomic } from "../../core/executor-merge.mjs";
+import { fileChanges } from "../../core/executor-preview.mjs";
 import { detectAll } from "../../hosts/registry.mjs";
 import { listPersonas } from "../../core/persona.mjs";
 import { PROBES, runProbes, selfCheck } from "../../core/probe.mjs";
@@ -162,16 +164,66 @@ export function cmdCompile() {
   process.stdout.write(`\n${plan.budget.ok ? "ready" : "budget exceeded"}; pass --out to save the plan\n`);
 }
 
+/** Read-only file-content report. Never run a provider or serialize a prompt. */
+export function cmdDiff() {
+  const reject = (code, error) => {
+    process.exitCode = 1;
+    out({ ok: false, code, error }, true);
+  };
+  if ((!optionValue("profile") && !positional[0]) || ["yes", "force", "out", "preview"].some((k) => k in opts)) {
+    return reject("diff-usage", "use diff --profile <id> [--json] without write options");
+  }
+  const { plan, context } = forgeContext();
+  if (!plan.budget.ok) return reject("budget-exceeded", "the plan exceeds its token budget");
+  if (plan.actions.some((a) => a.op === "dsh-patches")) {
+    return reject("diff-unsupported", "diff only covers file profiles, not native host patches");
+  }
+  let changes;
+  try { changes = fileChanges(plan); }
+  catch (error) {
+    return reject(error.code || "diff-failed", "could not preview the files; check target format and access");
+  }
+  if (!changes.length) return reject("diff-unsupported", "this profile has no file targets");
+  const summary = { create: 0, modify: 0, unchanged: 0 };
+  const files = changes.map((row) => {
+    const status = !row.changed ? "unchanged" : row.existed ? "modify" : "create";
+    summary[status]++;
+    const scope = plan.actions.find((a) => a.path === row.path)?.scope || "project";
+    const display = scope === "project" ? path.relative(context.projectRoot, row.path)
+      : scope === "user" ? "~/" + path.relative(context.home, row.path) : row.path;
+    return { path: display, op: row.op, scope, status };
+  });
+  const changed = summary.create + summary.modify > 0;
+  process.exitCode = changed ? 2 : 0;
+  if (flags.has("--json")) return out({ ok: true, profile: plan.profile.id, planId: plan.planId, changed, summary, files }, true);
+  for (const file of files) out(file.status.padEnd(11) + file.path);
+  out(summary.create + " create, " + summary.modify + " modify, " + summary.unchanged + " unchanged (content only)");
+}
+
 export function cmdForgeApply() {
   const { plan, context } = forgeContext();
   const isDry = flags.has("--dry-run") || !flags.has("--yes");
   const previewPath = optionValue("preview", null);
   let preview = null;
-  if (previewPath && !isDry) preview = JSON.parse(fs.readFileSync(path.resolve(previewPath), "utf8"));
+  if ("preview" in opts && !previewPath) {
+    process.exitCode = 1;
+    return out({ ok: false, code: "preview-invalid", error: "expected --preview <file>" }, true);
+  }
+  if (previewPath && plan.actions.some((a) => a.path === path.resolve(previewPath))) {
+    process.exitCode = 1;
+    return out({ ok: false, code: "preview-target-conflict", error: "save the preview outside the plan targets" }, true);
+  }
+  if (previewPath && !isDry) {
+    try { preview = JSON.parse(fs.readFileSync(path.resolve(previewPath), "utf8")); }
+    catch { preview = null; }
+    if (!preview || typeof preview !== "object" || Array.isArray(preview)) {
+      process.exitCode = 1;
+      return out({ ok: false, code: "preview-invalid", error: "cannot load preview; review a fresh dry-run" }, true);
+    }
+  }
   const result = applyPlan(plan, { ...context, env: context.env, dryRun: isDry, yes: flags.has("--yes"), preview });
   if (previewPath && isDry && result.preview) {
-    ensureDir(path.dirname(path.resolve(previewPath)));
-    fs.writeFileSync(path.resolve(previewPath), JSON.stringify(result.preview, null, 2) + "\n");
+    writeAtomic(path.resolve(previewPath), JSON.stringify(result.preview, null, 2) + "\n", 0o600);
     result.previewPath = path.resolve(previewPath);
   }
   out(result, flags.has("--json"));

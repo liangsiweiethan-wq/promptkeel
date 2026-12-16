@@ -10,7 +10,7 @@
 [![CI](https://github.com/liangsiweiethan-wq/promptkeel/actions/workflows/ci.yml/badge.svg)](https://github.com/liangsiweiethan-wq/promptkeel/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square)](package.json)
 [![Runtime Dependencies: 0](https://img.shields.io/badge/Runtime%20Deps-0-2E7D32?style=flat-square)](package.json)
-[![Tests](https://img.shields.io/badge/tests-224_passing-2E7D32?style=flat-square)](#verification--quality-gate)
+[![Tests](https://img.shields.io/badge/tests-263_passing-2E7D32?style=flat-square)](#verification--quality-gate)
 [![License: MIT](https://img.shields.io/badge/License-MIT-6F675A?style=flat-square)](LICENSE)
 
 [中文文档](README.zh-CN.md) · [30-Min Onboarding](docs/ONBOARDING.md) · [Architecture](docs/ARCHITECTURE.md) · [Launch Kit](docs/LAUNCH_KIT.md) · [Contributing](CONTRIBUTING.md)
@@ -94,7 +94,7 @@ promptkeel/
 ├── lib/                    # DSH-native runtime, ASAR unpacker, 23 host patches & Cordis plugin
 ├── client/                 # DSH sidebar management UI (React.createElement source + built bundle)
 ├── scripts/                # Quality gates, docs sync, live-matrix, session runner, version bump
-├── test/                   # Node.js built-in suite (224 tests: unit, HTTP fixture E2E, golden host fixtures)
+├── test/                   # Node.js built-in suite (263 tests: unit, HTTP fixture E2E, golden host fixtures)
 └── docs/                   # Onboarding, architecture, engineering rules, measurement rules, launch kit
 ```
 
@@ -129,6 +129,12 @@ node bin/promptkeel.js revert-plan <plan-id>
 # 4. Launch the interactive loopback workbench on http://127.0.0.1:7788
 node bin/promptkeel.js console
 ```
+
+**What would change?** Run `node bin/promptkeel.js diff --profile codex`. This read-only report lists creates, modifications and unchanged files without printing prompts or file contents. Add `--json` in CI: exit `0` means content matches, `2` means changes, `1` means error or unsupported profile. Native host patches and virtual-only profiles are outside this check.
+
+**Before applying:** keep the same project, home and compile options you previewed. Another checkout can have the same `planId`, but its file paths differ. On `preview-conflict` review a [fresh file preview](docs/ARCHITECTURE.md#reviewed-file-previews); do not drop `--preview` to silence the warning.
+
+**Before reverting:** `verify-plan <plan-id> --json` checks each live file and its original backup separately. If a backup fails, `revert-plan` stops before changing any target, even with `--force`. Keep the current files and the plan directory. [Read the recovery report](docs/ARCHITECTURE.md#recoverability-of-plan-files).
 
 Or install as a global CLI (`npm install -g promptkeel` once published / `npm link` from source) and invoke `promptkeel ...` and `promptkeel-session ...` directly.
 
@@ -232,7 +238,7 @@ Every commit and release is validated on `ubuntu-latest` and `macos-latest` acro
 
 ```bash
 npm ci --ignore-scripts
-npm test                    # 224 tests: unit, HTTP fixture E2E, golden host fixtures, security, ASAR, CLI
+npm test                    # 263 tests: unit, HTTP fixture E2E, golden host fixtures, security, ASAR, CLI
 npm run verify:profiles     # Smoke-compile all 13 profiles under the 480-token ceiling
 npm run check:repo          # Layering boundary, CLI surface, syntax, lockfile, privacy, tarball contents
 npm run docs:check          # Verify docs agree with lib/table.mjs & profiles/

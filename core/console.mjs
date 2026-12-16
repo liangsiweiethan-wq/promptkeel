@@ -230,8 +230,9 @@ export function createConsole({ state = () => ({}), env = {}, handlers = null, p
         }
         if (url === "/api/apply-plan") {
           if (body.confirm !== true) return sendJson(res, 400, { ok: false, error: "explicit confirm: true required" });
+          if (!body.preview) return sendJson(res, 400, { ok: false, code: "preview-required", error: "compile and review a preview first" });
           const plan = compileFromBody(body, runtimeEnv);
-          const result = applyPlan(plan, { yes: true, preview: body.preview || null, env: runtimeEnv });
+          const result = applyPlan(plan, { yes: true, preview: body.preview, env: runtimeEnv });
           return sendJson(res, result.ok ? 200 : 409, result);
         }
         if (url === "/api/verify-plan") {

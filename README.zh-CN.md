@@ -10,7 +10,7 @@
 [![CI](https://github.com/liangsiweiethan-wq/promptkeel/actions/workflows/ci.yml/badge.svg)](https://github.com/liangsiweiethan-wq/promptkeel/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square)](package.json)
 [![Runtime Dependencies: 0](https://img.shields.io/badge/Runtime%20Deps-0-2E7D32?style=flat-square)](package.json)
-[![Tests](https://img.shields.io/badge/tests-224_passing-2E7D32?style=flat-square)](#验证与质量闸门)
+[![Tests](https://img.shields.io/badge/tests-263_passing-2E7D32?style=flat-square)](#验证与质量闸门)
 [![License: MIT](https://img.shields.io/badge/License-MIT-6F675A?style=flat-square)](LICENSE)
 
 [English](README.md) · [30 分钟上手](docs/ONBOARDING.md) · [架构设计](docs/ARCHITECTURE.md) · [宣发文案包](docs/LAUNCH_KIT.md) · [参与贡献](CONTRIBUTING.md)
@@ -91,6 +91,12 @@ node bin/promptkeel.js revert-plan <plan-id>
 node bin/promptkeel.js console
 ```
 
+**先看哪些文件会变：** `node bin/promptkeel.js diff --profile codex` 只列出新增、修改和内容不变的文件，不显示提示词或配置正文，也不写文件。加 `--json` 可接入 CI：退出码 `0` 表示内容一致，`2` 表示有变化，`1` 表示检查出错或不支持该配置。它不检查宿主原生补丁，也不适用于只有虚拟输出的配置。
+
+**应用时用同一份项目和编译参数。** 两个工作区的 `planId` 可以相同，但不能交换文件预览。遇到 `preview-conflict` 就在目标项目里[重新预览并核对](docs/ARCHITECTURE.md#reviewed-file-previews)，不要去掉 `--preview` 强行重试。
+
+**回滚前先检查：** `verify-plan <plan-id> --json` 会分别检查当前文件和原始备份。如果任一必要备份缺失或损坏，`revert-plan` 会在改动任何目标之前停止，`--force` 也不会跳过检查。此时保留当前文件和计划目录，按[恢复报告说明](docs/ARCHITECTURE.md#recoverability-of-plan-files)排查。
+
 ---
 
 ## 本地工作台与 DSH 侧边栏预览
@@ -135,7 +141,7 @@ npx promptkeel verify                            # 重启 DSH 后校验 3 项运
 
 ```bash
 npm ci --ignore-scripts
-npm test                    # 224 项测试：单元、HTTP fixture 端到端、黄金宿主 fixture、安全与工作台测试
+npm test                    # 263 项测试：单元、HTTP fixture 端到端、黄金宿主 fixture、安全与工作台测试
 npm run verify:profiles     # 全量 13 份 Profile 480-token 预算与预检验证
 npm run check:repo          # 分层边界、CLI 表面、语法、锁文件、隐私与 tarball 内容门禁
 npm run docs:check          # 文档同步事实自检

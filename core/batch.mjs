@@ -32,6 +32,13 @@ export function compileMany(inputs, options = {}) {
       }
     }
   }
+  if (new Set(plans.map((plan) => plan.planId)).size !== plans.length) {
+    return {
+      schema: BATCH_SCHEMA, support: "experimental", ok: false, code: "batch-duplicate-plan",
+      error: "plan IDs must be unique; split identical plans for different workspaces into separate batches",
+      errors, plans, targets: [], conflicts: [],
+    };
+  }
   const entries = makeTargetEntries(plans);
   const { byKey, conflicts } = resolveConflicts(entries);
   const canonicalTargets = [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key)).map((target) => ({
@@ -99,79 +106,82 @@ export function applyBatch(batch, { dryRun = false, yes = false, allowExperiment
     catch (error) { return { ok: false, code: error.code || "batch-lock", error: error.message, rollbackErrors: [] }; }
     if (!lock) return { ok: false, code: "batch-locked", error: `batch ${batch.batchId} is already active`, rollbackErrors: [] };
   }
-  const batchDir = path.join(root, "batches", batch.batchId, storageKey);
-  const manifestPath = path.join(batchDir, "manifest.json");
-  if (!reapply && fs.existsSync(manifestPath)) {
-    try {
-      const prior = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-      if (["applying", "applied"].includes(prior.status)) {
-        return { ok: false, code: "batch-replay", error: `batch ${batch.batchId} is already ${prior.status}`, rollbackErrors: [] };
-      }
-    } catch (error) {
-      return { ok: false, code: "batch-manifest-invalid", error: error.message, rollbackErrors: [] };
-    }
-  }
-  const manifest = {
-    schema: "forge.batch-manifest/v1",
-    batchId: batch.batchId,
-    storageKey,
-    support: "experimental",
-    status: "preview",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    plans: plans.map((plan) => ({ planId: plan.planId, profile: plan.profile?.id || null, host: plan.profile?.host || null, executionId: null })),
-    targets: [],
-    rollback: { attempted: false, errors: [] },
-  };
   try {
+    const batchDir = path.join(root, "batches", batch.batchId, storageKey);
+    const manifestPath = path.join(batchDir, "manifest.json");
+    if (!reapply && fs.existsSync(manifestPath)) {
+      try {
+        const prior = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+        if (["applying", "applied"].includes(prior.status)) {
+          return { ok: false, code: "batch-replay", error: `batch ${batch.batchId} is already ${prior.status}`, rollbackErrors: [] };
+        }
+      } catch (error) {
+        return { ok: false, code: "batch-manifest-invalid", error: error.message, rollbackErrors: [] };
+      }
+    }
+    const manifest = {
+      schema: "forge.batch-manifest/v1",
+      batchId: batch.batchId,
+      storageKey,
+      support: "experimental",
+      status: "preview",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      plans: plans.map((plan) => ({ planId: plan.planId, profile: plan.profile?.id || null, host: plan.profile?.host || null, executionId: null })),
+      targets: [],
+      rollback: { attempted: false, errors: [] },
+    };
+    let generated;
+    try { generated = previewFilesFromPlans(plans, env); }
+    catch (error) { return { ok: false, batchId: batch.batchId, ...errorRecord(error), rollbackErrors: [] }; }
+    generated.batchId = batch.batchId;
+    const checked = checkBatchPreview(batch, plans, preview, generated);
+    if (!checked.ok) return { ok: false, batchId: batch.batchId, ...checked, rollbackErrors: [] };
     if (dryRun || !yes) {
-      const generated = previewFilesFromPlans(plans, env);
-      generated.batchId = batch.batchId;
-      const checked = checkBatchPreview(batch, plans, preview);
-      if (!checked.ok) return { ok: false, planId: null, ...checked, rollbackErrors: [] };
       return { ok: true, dryRun: true, batchId: batch.batchId, plans: plans.map((plan) => ({ planId: plan.planId })), preview: generated, changes: generated.files, conflicts: [] };
     }
-    const generated = previewFilesFromPlans(plans, env);
-    generated.batchId = batch.batchId;
-    const checked = checkBatchPreview(batch, plans, preview);
-    if (!checked.ok) return { ok: false, batchId: batch.batchId, ...checked, rollbackErrors: [] };
-    manifest.status = "applying";
-    manifest.updatedAt = new Date().toISOString();
-    writeJsonAtomic(manifestPath, manifest);
     const applied = [];
-    for (const plan of plans) {
-      const planPreview = {
-        schema: PREVIEW_SCHEMA,
-        planId: plan.planId,
-        files: (preview.plans || []).find((item) => item.planId === plan.planId)?.files || [],
-      };
-      const result = applyPlan(plan, { yes: true, env, preview: planPreview });
-      if (!result.ok) {
-        const rollbackErrors = [];
-        for (const done of [...applied].reverse()) {
-          try {
-            const reverted = revertPlan(done.id, { env });
-            if (!reverted.ok) rollbackErrors.push(reverted);
-          } catch (error) { rollbackErrors.push({ code: error.code || "rollback-failed", error: error.message }); }
-        }
-        manifest.rollback = { attempted: true, errors: rollbackErrors };
-        manifest.status = rollbackErrors.length ? "rollback-failed" : "reverted";
-        manifest.updatedAt = new Date().toISOString();
-        writeJsonAtomic(manifestPath, manifest);
-        return { ok: false, code: result.code || "batch-apply-failed", error: result.error || "batch plan failed", details: result.details || {}, batchId: batch.batchId, rollbackErrors };
-      }
-      applied.push(result);
-      const manifestPlan = manifest.plans.find((item) => item.planId === plan.planId);
-      if (manifestPlan) manifestPlan.executionId = result.id || null;
-      manifest.targets = targetManifest(entries, applied);
+    function persist(status) {
+      manifest.status = status;
       manifest.updatedAt = new Date().toISOString();
       writeJsonAtomic(manifestPath, manifest);
     }
-    manifest.status = "applied";
-    manifest.targets = targetManifest(entries, applied);
-    manifest.updatedAt = new Date().toISOString();
-    writeJsonAtomic(manifestPath, manifest);
-    return { ok: true, dryRun: false, batchId: batch.batchId, id: batch.batchId, dir: batchDir, plans: applied, targets: manifest.targets };
+    function compensate(failure) {
+      const rollbackErrors = [...(failure.rollbackErrors || [])];
+      for (const done of [...applied].reverse()) {
+        try {
+          const reverted = revertPlan(done.id, { env });
+          if (!reverted.ok) rollbackErrors.push(reverted);
+        } catch (error) { rollbackErrors.push(errorRecord(error)); }
+      }
+      manifest.rollback = { attempted: true, errors: rollbackErrors };
+      try { persist(rollbackErrors.length ? "rollback-failed" : "reverted"); }
+      catch (error) { rollbackErrors.push(errorRecord(error)); }
+      return {
+        ok: false, code: failure.code || "batch-apply-failed",
+        error: failure.error || failure.message || "batch plan failed",
+        details: failure.details || {}, batchId: batch.batchId, rollbackErrors,
+      };
+    }
+    try { persist("applying"); }
+    catch (error) { return { ok: false, batchId: batch.batchId, ...errorRecord(error), rollbackErrors: [] }; }
+    try {
+      for (const [i, plan] of plans.entries()) {
+        // Recheck the approved snapshot inside each transaction, including
+        // when the caller supplied only the legacy flat preview.
+        const planPreview = { schema: PREVIEW_SCHEMA, ...generated.plans[i] };
+        const result = applyPlan(plan, { yes: true, env, preview: planPreview });
+        if (!result.ok) return compensate(result);
+        applied.push(result);
+        manifest.plans[i].executionId = result.id;
+        manifest.targets = targetManifest([...byKey.values()], applied);
+        persist("applying");
+      }
+      persist("applied");
+      return { ok: true, dryRun: false, batchId: batch.batchId, id: batch.batchId, dir: batchDir, plans: applied, targets: manifest.targets };
+    } catch (error) {
+      return compensate(errorRecord(error));
+    }
   } finally {
     if (lock) {
       try { fs.unlinkSync(lock); } catch {}
