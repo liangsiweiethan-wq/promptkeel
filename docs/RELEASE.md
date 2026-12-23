@@ -6,7 +6,7 @@ release; nothing is published from a tree that has not passed all of them.
 | Gate | Command | What it decides |
 | :--- | :--- | :--- |
 | tests | `npm test` | Behaviour of every module, including the fixtures that reproduce endpoint failure modes |
-| repository | `npm run check:repo` | Layering boundary, syntax, lockfile metadata, privacy, package contents, diff hygiene |
+| repository | `npm run check:repo` | Layering boundary, syntax, lockfile metadata, privacy, client bundle byte-for-byte consistency, package contents, diff hygiene |
 | docs | `npm run docs:check` | Every quoted figure in `docs/` and `README.md` still matches the tree |
 | profiles | `npm run verify:profiles` | Every profile and model compiles inside the prompt budget |
 | publication | `npm run release:check` | No local path or identity leaves in the tarball |
@@ -54,8 +54,7 @@ version, so a bump that forgets the changelog cannot be tagged.
 - Anything under `.promptkeel-state/`, `.dsh-forge-kit-state/`, `.dsh-forge-state/`, `node_modules/`, or a packed `.tgz`.
 - Local absolute paths, home directories, or noreply identities — `release:check` scans every
   packed text file for these.
-- Generated client bundles that no longer match `client/src/`: run `npm run build:client` and
-  commit the result, or `check:repo` fails on the mismatch.
+- Generated client bundles that no longer match `client/src/`: `node scripts/build-client.mjs --check` compares the expected bytes without rewriting the bundle. If it fails, run `npm run build:client` and review and commit the result.
 - Measured numbers that were never measured. `docs/MEASUREMENT_RULES.md` lists the conditions a
   published run has to satisfy; a figure that cannot name its sample size belongs in a research
   note, not in a document a user reads as fact.

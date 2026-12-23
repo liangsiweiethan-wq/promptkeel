@@ -30,6 +30,22 @@ ${src}
 })();
 `;
 
-fs.writeFileSync(outPath, bundle);
-const bytes = Buffer.byteLength(bundle);
-process.stdout.write(`built ${path.relative(root, outPath)} · ${bytes} bytes\n`);
+const outputName = path.relative(root, outPath);
+const expected = Buffer.from(bundle);
+if (process.argv.includes("--check")) {
+  let actual;
+  try {
+    actual = fs.readFileSync(outPath);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  if (!actual?.equals(expected)) {
+    process.stderr.write(`${outputName} is missing or stale; run npm run build:client and review the result.\n`);
+    process.exitCode = 1;
+  } else {
+    process.stdout.write(`verified ${outputName} · ${expected.length} bytes\n`);
+  }
+} else {
+  fs.writeFileSync(outPath, expected);
+  process.stdout.write(`built ${outputName} · ${expected.length} bytes\n`);
+}

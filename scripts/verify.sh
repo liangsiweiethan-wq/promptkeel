@@ -7,8 +7,8 @@ echo "== tests"
 node --test
 echo "== profiles"
 node scripts/verify-profiles.mjs
-echo "== client build"
-node scripts/build-client.mjs
+echo "== client bundle consistency"
+node scripts/build-client.mjs --check
 node --check client/client.js
 echo "== python tools"
 python3 -B -c '

@@ -67,6 +67,9 @@ NODE
 echo "== privacy"
 bash scripts/privacy-scan.sh
 
+echo "== client bundle consistency"
+node scripts/build-client.mjs --check
+
 echo "== package contents"
 npm --cache "$tmp_dir/npm-cache" pack --dry-run --json >"$tmp_dir/pack.json"
 node --input-type=module - "$tmp_dir/pack.json" <<'NODE'
