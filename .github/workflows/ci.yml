@@ -15,6 +15,10 @@ jobs:
         node: [20, 22]
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Keep the PR merge ref so CI tests the merged tree, while fetching
+          # parents so privacy-scan.sh --history scans both base and PR commits.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}

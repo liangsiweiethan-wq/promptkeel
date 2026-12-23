@@ -95,20 +95,45 @@ fi
 if [ "$check_history" -eq 1 ]; then
   allow=""
   [ -f .privacy-allow ] && allow="$(tr '\n' ' ' < .privacy-allow)"
-  while read -r email; do
-    [ -z "$email" ] && continue
-    if [[ "$email" == "forge@local" || "$email" =~ ^([0-9]+\+)?liangsiweiethan-wq@users\.noreply\.github\.com$ ]]; then
+  head_sha="$(git rev-parse HEAD)"
+  seen_commits=0
+  seen_bad=" "
+  while IFS=$'\x1f' read -r -d '' sha parents cn ce ae subject; do
+    [ -z "$sha" ] && continue
+    # On pull_request, actions/checkout checks out GitHub's ephemeral test merge
+    # commit (refs/pull/<n>/merge). Skip only that exact HEAD wrapper when both
+    # parents exist locally so base and PR branch commits are still scanned.
+    if [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ] && [ "$sha" = "$head_sha" ]; then
+      read -r p1 p2 extra <<<"$parents"
+      if [[ "${p1:-}" =~ ^[0-9a-f]{40}$ && "${p2:-}" =~ ^[0-9a-f]{40}$ ]] \
+        && [ -z "${extra:-}" ] \
+        && [ "$cn" = "GitHub" ] && [ "$ce" = "noreply@github.com" ] \
+        && [ "$subject" = "Merge ${p2} into ${p1}" ] \
+        && git cat-file -e "${p1}^{commit}" 2>/dev/null \
+        && git cat-file -e "${p2}^{commit}" 2>/dev/null; then
+        continue
+      fi
+    fi
+    seen_commits=$((seen_commits + 1))
+    [ -z "$ae" ] && continue
+    if [[ "$ae" == "forge@local" || "$ae" =~ ^([0-9]+\+)?liangsiweiethan-wq@users\.noreply\.github\.com$ ]]; then
       continue
     fi
     case " $allow " in
-      *" $email "*) ;;
-      *)
-        echo "privacy: commit identity not allowed: $email"
-        echo "         rewrite history (git filter-repo) or list it in .privacy-allow"
-        status=1
-        ;;
+      *" $ae "*) continue ;;
     esac
-  done < <(git log --format='%ae' | sort -u)
+    case "$seen_bad" in
+      *" $ae "*) continue ;;
+    esac
+    seen_bad="${seen_bad}${ae} "
+    echo "privacy: commit identity not allowed: $ae"
+    echo "         rewrite history (git filter-repo) or list it in .privacy-allow"
+    status=1
+  done < <(git log -z --format='%H%x1f%P%x1f%cn%x1f%ce%x1f%ae%x1f%s')
+  if [ "$seen_commits" -eq 0 ]; then
+    echo "privacy: no commits scanned"
+    status=1
+  fi
 fi
 
 if [ "$status" -eq 0 ]; then echo "privacy: clean"; fi
